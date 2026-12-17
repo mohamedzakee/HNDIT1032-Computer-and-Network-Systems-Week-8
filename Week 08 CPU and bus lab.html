@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week 08 CPU and bus lab</title>
+<meta name="claude:search" content="An interactive study app for HNDIT1032 Week 08, the instruction life cycle and system buses. Students step through a CPU simulator, calculate with bus widths, explore a clickable motherboard, match ports to devices, run a BIOS power-on test, flip flashcards and take a marked quiz. White page with red and slate blue accents.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#121212;--soft:#4c565c;--red:#c70f09;--slate:#235d78;--pale:#e3ecf0;--line:#b9c6cd;--ok:#1b6e3c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:21px}
+p{margin:8px 0 0;max-width:68ch}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:#fff;border-radius:4px;cursor:pointer;font-weight:500}
+button:hover{background:var(--pale)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff}button.main:hover{background:#a00b06}
+button[aria-pressed=true]{background:var(--slate);border-color:var(--slate);color:#fff}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+select,input[type=number]{min-height:44px;padding:6px 10px;border:1.5px solid var(--soft);border-radius:4px;background:#fff;font-size:16px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(4vw,16px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.num{font-variant-numeric:tabular-nums}.soft{color:var(--soft)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header .wrap{padding-top:0;padding-bottom:14px}
+header i{display:block;width:56px;height:14px;background:var(--red);margin-bottom:16px}
+nav{position:sticky;top:0;background:#fff;border-block:1px solid var(--ink);z-index:5}
+nav .wrap{display:flex;overflow-x:auto;gap:4px}
+nav a{flex:none;padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;border-bottom:4px solid transparent}
+nav a:hover{background:var(--pale)}nav a[aria-current]{border-color:var(--red)}
+section{padding-block:24px 56px}
+</style>
+<header><div class="wrap"><i></i><h1>Week 08 CPU and bus lab</h1><p class="soft">HNDIT1032 Computer and Network Systems: instruction life cycle and system buses</p></div></header>
+<nav aria-label="Activities"><div class="wrap" id="nav"><a href="#cycle">CPU cycle</a><a href="#buses">Buses</a><a href="#board">Motherboard</a><a href="#ports">Ports</a><a href="#boot">BIOS and POST</a><a href="#cards">Flashcards</a><a href="#quiz">Quiz</a></div></nav>
+<main class="wrap">
+
+<style>
+.stages{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:18px 0 4px;padding:0;list-style:none}
+.stages li{background:var(--pale);padding:10px 14px;font-weight:600}
+.stages li.on{background:var(--red);color:#fff}
+.say{min-height:5.4em;padding:12px 0;font-size:17px;max-width:75ch}
+.say b{display:block}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr);background:var(--pale);border-top:3px solid var(--ink)}
+.lab>div{padding:18px}
+.reg{background:#fff;padding:10px 14px;margin-top:10px;border:2px solid transparent}
+.reg span{display:block;font-size:14px;color:var(--soft)}.reg strong{font-size:23px;line-height:1.25}
+.hot{border-color:var(--red)!important}
+.lane{margin-top:10px}.lane span{font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:8px}
+.wire{height:43px;background:#fff;border-block:3px solid var(--line);display:flex;align-items:center;justify-content:center;gap:12px;font-weight:600}
+.lane.live .wire{background:var(--slate);border-color:var(--slate);color:#fff}
+.mem{width:100%;border-collapse:collapse;margin-top:10px;background:#fff}
+.mem td{padding:5px 10px;border:2px solid transparent;border-bottom:1px solid var(--pale);height:40px}
+.mem td:first-child{width:56px;color:var(--soft)}.mem tr.hot td{background:#fbe3e1;font-weight:600}
+.mem input{width:84px;min-height:36px;padding:2px 8px}
+@media(max-width:760px){.lab{grid-template-columns:1fr 1fr}.lab>div{padding:12px}.lab .bus{grid-column:1/-1;order:-1}.stages li{padding:8px 6px;font-size:14px;text-align:center}.reg strong{font-size:18px}.mem td{padding:4px 5px}.mem td:first-child{width:40px}.mem input{width:64px}}
+</style>
+<section id="v-cycle">
+<h2>Step through a program</h2>
+<div class="row" style="margin-top:14px"><button class="main" id="step">Next step</button><button id="back">Back</button><button id="play" aria-pressed="false">Play</button><button id="reset">Restart</button><label for="prog">Program</label><select id="prog"></select></div>
+<ol class="stages" id="stages"><li>Fetch</li><li>Decode</li><li>Execute</li><li>Store</li></ol>
+<div class="say" id="say" aria-live="polite"></div>
+<div class="lab"><div><h3>CPU</h3><div id="regs"></div></div><div class="bus"><h3>System bus</h3><div id="lanes"></div></div><div><h3>Memory</h3><table class="mem num"><tbody id="mem"></tbody></table></div></div>
+<p class="soft">Change the values at addresses 200 and 201 to try your own numbers (0 to 999). Doing so restarts the program.</p>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:20px}.two>div{border-top:3px solid var(--ink);padding-top:14px}
+.big{font:600 clamp(26px,4vw,40px)/1.15 "Source Serif 4",Georgia,serif;margin:8px 0;overflow-wrap:anywhere}
+.wires{display:flex;gap:3px;height:56px;margin:12px 0}.wires i{flex:1;background:var(--slate)}
+.bar{display:grid;grid-template-columns:62px 1fr 92px;gap:10px;align-items:center;margin-top:8px}.bar i{display:block;height:24px;background:var(--line)}.bar.on i{background:var(--red)}
+.sort{display:grid;gap:8px;margin-top:14px}.sort>div{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.sort b{flex:1 1 230px;font-weight:500}.sort em{flex:1 1 100%;font-style:normal;font-size:15px}
+.good{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+<section id="v-buses" hidden>
+<h2>Change the bus width and see what happens</h2>
+<div class="two"><div><h3>Address bus: how many places can it reach?</h3><label for="aw">Address bus width: <b id="awv" class="num"></b></label><input type="range" id="aw" min="1" max="36" value="16"><div class="wires" id="awires" aria-hidden="true"></div><div class="big num" id="aout"></div><p id="asay"></p></div>
+<div><h3>Data bus: how much moves at once?</h3><label for="bytes">Bytes to move</label> <input type="number" id="bytes" min="1" max="100000" value="64" style="width:120px"><div class="row" id="dws" style="margin-top:10px" role="group" aria-label="Data bus width"></div><div class="big num" id="dout"></div><p id="dsay"></p><div id="dbars" class="num"></div></div></div>
+<div style="margin-top:40px;border-top:3px solid var(--ink);padding-top:14px"><h3>RISC or CISC?</h3><p>Sort each processor or description.</p><div class="sort" id="sort"></div></div>
+</section>
+
+<style>
+.boardg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;margin-top:16px}
+.boardg svg{display:block;width:100%;min-width:560px}
+.part{cursor:pointer}.part:focus{outline:none}.part:hover .b,.part:focus-visible .b{stroke:#121212;stroke-width:4}.part.sel .b{stroke:#e3120b;stroke-width:5}
+.info{border-top:3px solid var(--ink);padding-top:14px}.info p{font-size:17px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.boardg{grid-template-columns:1fr}.info{order:-1;min-height:190px}}
+</style>
+<section id="v-board" hidden>
+<h2>Explore the motherboard</h2>
+<p>Select a part to see what it does, or start the challenge and find the part you are asked for. On a phone, swipe the board sideways to see all of it.</p>
+<div class="boardg"><div class="scroll"><svg id="svg" viewBox="0 0 680 520" role="group" aria-label="Motherboard drawing with selectable parts" font-family="Inter,system-ui,sans-serif"></svg></div>
+<div class="info"><div id="pinfo" aria-live="polite"></div><div class="row" style="margin-top:16px"><button class="main" id="find">Start the challenge</button></div></div></div>
+<p class="soft">This is a teaching board, not a real model. It puts the old and newer slots and connectors from the lecture on one board.</p>
+</section>
+
+<style>
+.plug{background:var(--pale);border-top:3px solid var(--ink);padding:22px;margin-top:16px}
+.portg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:18px}
+.portg button{padding:12px;display:grid;gap:8px;justify-items:center;border-color:var(--line);align-content:end}
+.portg svg{width:100%;height:64px}.portg button:hover{background:#fff;border-color:var(--ink)}
+.portg button.right{border:3px solid var(--ok)}.portg button.wrong{border:3px solid var(--red)}
+.slots{display:grid;gap:14px;margin-top:16px}.slots div{display:grid;grid-template-columns:70px 1fr;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}.slots b{font-size:20px}
+</style>
+<section id="v-ports" hidden>
+<h2>Plug in each device</h2>
+<div class="plug"><h3 id="dev"></h3><p id="devsay" aria-live="polite"></p><div class="portg" id="portg"></div><div class="row" style="margin-top:16px"><button class="main" id="nextdev">Next device</button><span id="devscore" class="num"></span></div></div>
+<h3 style="margin-top:36px">Expansion slots</h3>
+<div class="slots"><div><b>ISA</b><span>Industry Standard Architecture. Connects a modem and input devices.</span></div><div><b>PCI</b><span>Peripheral Component Interconnect. Connects audio, video and graphics cards.</span></div><div><b>AGP</b><span>Accelerated Graphics Port. A fast port for a graphics card.</span></div></div>
+</section>
+
+<style>
+.bootg{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:18px}
+.mon{background:#121212;color:#fff;padding:22px;min-height:330px;border:12px solid var(--slate);border-radius:8px;font:16px/1.7 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.mon .f{color:#ff9c94}.mon .g{color:#a5e8bd}
+.bootg ol{margin:0;padding-left:22px}.bootg li{padding:7px 0;color:var(--soft)}.bootg li.on{color:var(--ink);font-weight:600}
+@media(max-width:760px){.bootg{grid-template-columns:1fr}}
+</style>
+<section id="v-boot" hidden>
+<h2>Switch on the computer</h2>
+<p>Choose a fault, press the power button and watch where the start-up stops.</p>
+<div class="row" style="margin-top:14px"><label for="fault">Fault</label><select id="fault"><option value="">No fault</option><option value="ram">RAM is missing</option><option value="gpu">Graphics card is missing</option><option value="kb">Keyboard is unplugged</option><option value="disk">Hard disk is missing</option></select><button class="main" id="power">Power on</button></div>
+<div class="bootg"><div class="mon" id="mon" aria-live="polite"></div><div><ol id="bsteps"></ol><p id="bsay"></p></div></div>
+<p class="soft">This is a simplified start-up. Real beep codes and messages differ between BIOS makers.</p>
+</section>
+
+<style>
+.card{width:100%;min-height:270px;background:var(--slate);color:#fff;border:0;border-radius:8px;padding:28px;display:grid;place-content:center;text-align:center;margin:18px 0}
+.card:hover{background:#1d4f67}.card strong{font:600 clamp(24px,4vw,36px)/1.2 "Source Serif 4",Georgia,serif}.card span{margin-top:14px;font-size:15px;font-weight:400}
+.card.back{background:var(--pale);color:var(--ink)}.card.back strong{font-size:clamp(20px,3vw,26px)}
+</style>
+<section id="v-cards" hidden>
+<h2>Flashcards</h2>
+<p id="cstat" class="num"></p>
+<button class="card" id="card"></button>
+<div class="row"><button id="cprev">Previous</button><button id="cnext">Next</button><button class="main" id="cknow">I know this</button><button id="clearn">Still learning</button><button id="cshuf">Shuffle</button><button id="creset">Reset cards</button></div>
+</section>
+
+<style>
+.opts{display:grid;gap:10px;margin:18px 0}.opts button{text-align:left;min-height:52px;font-weight:400}
+.opts .right{background:#e0f2e6;border:2px solid var(--ok);opacity:1}.opts .wrong{background:#fbe3e1;border:2px solid var(--red);opacity:1}
+.prog{height:8px;background:var(--pale);margin:14px 0 24px}.prog i{display:block;height:100%;background:var(--red)}
+.rev{border-top:1px solid var(--line);padding:14px 0}
+</style>
+<section id="v-quiz" hidden><h2>Quiz</h2><div id="q"></div></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),KEY='hndit1032-w08';
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const save=o=>{Object.assign(saved,o);try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}};
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>n.toLocaleString('en-US');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* views */
+const views=['cycle','buses','board','ports','boot','cards','quiz'];
+const show=()=>{const h=location.hash.slice(1),v=views.includes(h)?h:'cycle';views.forEach(x=>$('v-'+x).hidden=x!==v);
+ document.querySelectorAll('#nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on){const n=$('nav');n.scrollLeft=a.offsetLeft-n.clientWidth/2+a.clientWidth/2}});
+ if(v!=='cycle')stop()};
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+
+/* CPU simulator */
+const P={add:{n:'Add two numbers',c:['LOAD 200','ADD 201','STORE 202','HALT']},sub:{n:'Subtract two numbers',c:['LOAD 200','SUB 201','STORE 202','HALT']},dbl:{n:'Double a number, then add',c:['LOAD 200','ADD 200','ADD 201','STORE 202','HALT']}};
+const word={LOAD:'copy a value from memory into the accumulator',ADD:'add a value from memory to the accumulator',SUB:'subtract a value in memory from the accumulator',STORE:'write the accumulator to memory',HALT:'stop the program'};
+let data=[7,5],pk='add',S,H=[],timer=0;
+$('prog').innerHTML=Object.entries(P).map(([k,p])=>`<option value="${k}">${p.n}</option>`).join('');
+const fresh=()=>{H=[];S={pc:100,ir:'',acc:null,tmp:null,out:null,ph:0,st:-1,a:'',d:'',c:'',hot:[],t:'Ready',m:'The program is already in memory and the Program Counter points to address 100. Press Next step to fetch the first instruction.',end:false}};
+const next=()=>{if(S.end)return;H.push({...S});const s=S={...S,a:'',d:'',c:'',hot:[]},code=P[pk].c,[op,ad]=s.ir.split(' '),v=ad==='200'?data[0]:data[1];
+ if(s.ph===0){s.st=0;s.a=s.pc;s.c='READ';s.hot=['pc','m'+s.pc];s.t='Fetch: ask for the instruction';s.m=`The CPU puts the Program Counter value, ${s.pc}, on the address bus and sends a read signal on the control bus.`;s.ph=1}
+ else if(s.ph===1){s.st=0;s.ir=code[s.pc-100];s.d=s.ir;s.hot=['ir','pc','m'+s.pc];s.pc++;s.t='Fetch: receive the instruction';s.m=`Memory sends ${s.ir} on the data bus. It goes into the Instruction Register, and the Program Counter is incremented to ${s.pc}.`;s.ph=2}
+ else if(s.ph===2){s.st=1;s.hot=['ir'];s.t='Decode';s.m=`The CPU breaks the instruction into parts. ${op} means ${word[op]}.${ad?` The address to use is ${ad}.`:''}`;s.ph=3}
+ else if(s.ph===3){s.st=2;s.t='Execute';
+  if(op==='HALT'){s.m=`The program stops. The answer, ${s.out}, is in memory at address 202.`;s.end=true;s.hot=['m202']}
+  else if(op==='STORE'){s.tmp=s.acc;s.a=ad;s.hot=['acc'];s.m=`The CPU takes ${s.acc} from the accumulator and puts address 202 on the address bus, ready to write.`;s.ph=4}
+  else{s.a=ad;s.d=v;s.c='READ';s.hot=['m'+ad];s.tmp=op==='LOAD'?v:op==='ADD'?s.acc+v:s.acc-v;s.m=op==='LOAD'?`The CPU reads address ${ad}. Memory sends ${v} on the data bus.`:`The CPU reads ${v} from address ${ad} and calculates ${s.acc} ${op==='ADD'?'+':'−'} ${v} = ${s.tmp}.`;s.ph=4}}
+ else{s.st=3;s.t='Store';if(op==='STORE'){s.out=s.tmp;s.a=ad;s.d=s.tmp;s.c='WRITE';s.hot=['m202'];s.m=`The CPU sends ${s.tmp} on the data bus with a write signal. Memory saves it at address 202.`}
+  else{s.acc=s.tmp;s.hot=['acc'];s.m=`The result, ${s.acc}, is written to the accumulator, a register inside the CPU. A STORE instruction will send it to memory later.`}s.m+=' The CPU now checks for an interrupt and, with none waiting, starts the next cycle.';s.ph=0}};
+const draw=()=>{const s=S,h=k=>s.hot.includes(k)?' hot':'';
+ [...$('stages').children].forEach((l,i)=>{l.classList.toggle('on',i===s.st);i===s.st?l.setAttribute('aria-current','step'):l.removeAttribute('aria-current')});
+ $('say').innerHTML=`<b>${s.t}</b>${s.m}`;
+ $('regs').innerHTML=[['pc','Program Counter (PC)',s.pc],['ir','Instruction Register (IR)',s.ir||'empty'],['acc','Accumulator',s.acc??'empty']].map(r=>`<div class="reg num${h(r[0])}"><span>${r[1]}</span><strong>${r[2]}</strong></div>`).join('');
+ $('lanes').innerHTML=[['Address bus','where',s.a,'CPU → memory'],['Data bus','what',s.d,s.c==='WRITE'?'CPU → memory':'memory → CPU'],['Control bus','read or write',s.c,'CPU → memory']].map(l=>`<div class="lane${l[2]!==''?' live':''}"><span><b>${l[0]}</b>${l[1]}</span><div class="wire num">${l[2]!==''?`${l[2]}<small>${l[3]}</small>`:'<small class="soft">idle</small>'}</div></div>`).join('');
+ const f=document.activeElement?.id;
+ $('mem').innerHTML=P[pk].c.map((c,i)=>`<tr class="${h('m'+(100+i))}"><td>${100+i}</td><td>${c}</td></tr>`).join('')+data.map((v,i)=>`<tr class="${h('m'+(200+i))}"><td>${200+i}</td><td><input type="number" id="d${i}" min="0" max="999" value="${v}" aria-label="Value at address ${200+i}"></td></tr>`).join('')+`<tr class="${h('m202')}"><td>202</td><td>${s.out??'empty'}</td></tr>`;
+ if(f==='d0'||f==='d1')$(f).focus();
+ $('step').disabled=s.end;$('back').disabled=!H.length;$('play').disabled=s.end};
+const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play';$('play').setAttribute('aria-pressed','false')};
+$('step').onclick=()=>{stop();next();draw()};$('back').onclick=()=>{stop();if(H.length)S=H.pop();draw()};$('reset').onclick=()=>{stop();fresh();draw()};
+$('play').onclick=()=>{if(timer)return stop();next();draw();if(S.end)return;timer=setInterval(()=>{next();draw();if(S.end)stop()},3200);$('play').textContent='Pause';$('play').setAttribute('aria-pressed','true')};
+$('prog').onchange=e=>{pk=e.target.value;stop();fresh();draw()};
+$('mem').addEventListener('change',e=>{const i=+e.target.id[1];data[i]=Math.min(999,Math.max(0,Math.round(+e.target.value)||0));stop();fresh();draw()});
+fresh();for(let i=0;i<2;i++)next();draw();
+
+/* buses */
+const size=n=>{const u=['bytes','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return fmt(n)+' '+u[i]};
+const addr=()=>{const n=+$('aw').value;$('awv').textContent=n+(n===1?' bit':' bits');$('awires').innerHTML='<i></i>'.repeat(n);$('aout').textContent=fmt(2**n)+' locations';$('asay').textContent=`2^${n} = ${fmt(2**n)}. At 1 byte per location, that is ${size(2**n)} of memory. `+(n<36?`One more wire would double it to ${size(2**(n+1))}.`:'')};
+$('aw').oninput=addr;addr();
+let dw=16;const W=[8,16,32,64];
+const dbus=()=>{const b=Math.min(1e5,Math.max(1,Math.round(+$('bytes').value)||1)),t=w=>Math.ceil(b/(w/8));
+ $('dws').innerHTML=W.map(w=>`<button data-w="${w}" aria-pressed="${w===dw}">${w}-bit</button>`).join('');
+ $('dout').textContent=fmt(t(dw))+(t(dw)===1?' transfer':' transfers');$('dsay').textContent=`A ${dw}-bit bus carries ${dw/8} ${dw===8?'byte':'bytes'} at a time. ${fmt(b)} ÷ ${dw/8} = ${fmt(+(b/(dw/8)).toFixed(3))}${b%(dw/8)?', rounded up to '+fmt(t(dw)):''}.`;
+ $('dbars').innerHTML=W.map(w=>`<div class="bar${w===dw?' on':''}"><span>${w}-bit</span><i style="width:${t(w)/t(8)*100}%"></i><span>${fmt(t(w))}</span></div>`).join('')};
+$('bytes').oninput=dbus;$('dws').onclick=e=>{const w=e.target.dataset.w;if(w){dw=+w;dbus();document.querySelector(`[data-w="${w}"]`).focus()}};dbus();
+const SO=[['PowerPC','RISC','PowerPC is a RISC processor family.'],['AMD','CISC','AMD PC processors use the x86 instruction set, which is CISC.'],['Apple Mac G3','RISC','The G3 is a PowerPC processor, so it is RISC.'],['Cyrix','CISC','Cyrix made x86 processors, which are CISC.'],['A small set of simple instructions','RISC','R stands for Reduced.'],['A large set that includes complex instructions','CISC','The first C stands for Complex.']];
+const sa={};const sort=()=>{$('sort').innerHTML=SO.map((s,i)=>`<div><b>${s[0]}</b>${['RISC','CISC'].map(k=>`<button id="s${i}${k}" data-i="${i}" data-k="${k}" aria-pressed="${sa[i]===k}" aria-label="${s[0]}: ${k}">${k}</button>`).join('')}${sa[i]?`<em><span class="${sa[i]===s[1]?'good':'bad'}">${sa[i]===s[1]?'Correct.':'Not quite.'}</span> ${s[2]}</em>`:''}</div>`).join('')};
+$('sort').onclick=e=>{const b=e.target.closest('button');if(b){sa[b.dataset.i]=b.dataset.k;const id=b.id;sort();$(id).focus()}};sort();
+
+/* motherboard: id,name,x,y,w,h,fill,label lines,text */
+const B=[
+['cpu','CPU socket',210,70,130,130,'#f3f0e6',['CPU','socket'],'Holds the processor, the chip that runs the instruction cycle. A fan and heatsink sit on top to keep it cool.'],
+['ram','DIMM memory slots',385,50,92,190,'#f3f0e6',['DIMM','slots','(RAM)'],'Hold the RAM modules. Programs must be in RAM before the CPU can fetch their instructions.'],
+['atx','24-pin ATX power connector',510,50,46,150,'#fff',['24-pin','power'],'Brings power from the power supply unit to the motherboard.'],
+['ide','IDE connector',580,50,46,120,'#9fc3d6',['IDE'],'Connects older hard disks and optical drives with a wide ribbon cable.'],
+['fdd','Floppy drive connector',580,185,46,78,'#c9d3d8',['Floppy'],'Connects a floppy disk drive, which is no longer used.'],
+['sata','SATA connectors',560,285,66,86,'#f2b6b2',['SATA'],'Connect newer hard disks, SSDs and optical drives with a thin cable.'],
+['sb','Southbridge',415,290,104,84,'#c9d3d8',['South-','bridge'],'A chip that manages slower devices such as disks and USB.'],
+['bios','BIOS flash chip',560,395,66,50,'#2b2b2b',['BIOS'],'Stores the BIOS, the program that starts the computer and performs the POST.'],
+['bat','CMOS backup battery',420,400,64,64,'#e9eef0',['Battery'],'Keeps the clock and the BIOS settings when the computer has no power.'],
+['agp','AGP slot',180,262,200,28,'#b98a66',['AGP'],'Accelerated Graphics Port: a fast slot for a graphics card only. PCI Express has since replaced it.'],
+['pci','PCI slots',180,312,200,70,'#fff',['PCI'],'Peripheral Component Interconnect: general slots for audio, video and graphics cards.'],
+['isa','ISA slot',180,410,220,32,'#2b2b2b',['ISA'],'Industry Standard Architecture: the oldest of these slots, used for modems and input devices.'],
+['io','Rear ports',34,60,70,330,'#e9eef0',['Rear','ports'],'Where outside devices plug in: PS/2, serial, parallel, VGA, USB, RJ45 and audio. Try them in the Ports activity.'],
+['sio','Super I/O chip',125,215,62,34,'#2b2b2b',['I/O'],'Handles old, slow ports such as serial, parallel and PS/2.']];
+let sel='cpu',hunt=null;
+const board=()=>{let o='<rect x="20" y="24" width="636" height="472" rx="10" fill="#235d78"/>';
+ for(let i=0;i<9;i++)o+=`<path d="M${110+i*9} ${250-i*3}h${60+i*6}v${170+i*5}" fill="none" stroke="#3f7f9d" stroke-width="2"/>`;
+ for(let i=0;i<7;i++)o+=`<path d="M340 ${80+i*14}h45" stroke="#6fa6bf" stroke-width="3"/>`;
+ [[40,44],[636,44],[40,476],[636,476]].forEach(c=>o+=`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#fff" stroke="#9fc3d6" stroke-width="4"/>`);
+ B.forEach(([id,n,x,y,w,h,f,l])=>{const dark=f==='#2b2b2b',tx=dark?'#fff':'#121212',cx=x+w/2,cy=y+h/2;let d='';
+  if(id==='cpu')d=`<rect x="${x+20}" y="${y+20}" width="90" height="90" fill="#d5d0bd"/>`;
+  if(id==='ram')d=[0,1,2,3].map(k=>`<rect x="${x+6+k*21}" y="${y+6}" width="15" height="${h-12}" fill="${k%2?'#cfc9b4':'#9fc3d6'}"/>`).join('')+`<rect x="${x+16}" y="${cy-32}" width="60" height="62" fill="#f3f0e6"/>`;
+  if(id==='pci')d=`<rect x="${x+8}" y="${y+10}" width="${w-16}" height="8" fill="#b9c6cd"/><rect x="${x+8}" y="${y+h-18}" width="${w-16}" height="8" fill="#b9c6cd"/>`;
+  if(id==='agp'||id==='isa')d=`<rect x="${x+60}" y="${cy-3}" width="${w-72}" height="6" fill="#00000055"/>`;
+  if(id==='io')d=[0,1,2,3,4,5,6].map(k=>k===3?'':`<rect x="${x+10}" y="${y+10+k*45}" width="50" height="34" rx="3" fill="${['#8f7fb5','#58a0a0','#c4789a','','#5f7fc0','#555','#79a865'][k]}"/>`).join('');
+  const circ=id==='bat',s=id==='agp'||id==='isa'?[x+30,cy]:[cx,cy];
+  o+=`<g class="part${sel===id&&!hunt?' sel':''}" data-p="${id}" tabindex="0" role="button" aria-label="${n}">${circ?`<circle class="b" cx="${cx}" cy="${cy}" r="${w/2}" fill="${f}" stroke="#9aa7ad" stroke-width="2"/>`:`<rect class="b" x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${f}" stroke="#12202a" stroke-width="1.5"/>`}${d}${l.map((t,i)=>`<text x="${s[0]}" y="${s[1]+5+(i-(l.length-1)/2)*18}" text-anchor="middle" font-size="${w<50&&t.length>4?12:15}" font-weight="600" fill="${tx}" pointer-events="none">${t}</text>`).join('')}</g>`});
+ $('svg').innerHTML=o};
+const pinfo=m=>{if(hunt){const p=B.find(b=>b[0]===hunt.q[hunt.i]);$('pinfo').innerHTML=p?`<p class="soft num">Part ${hunt.i+1} of ${hunt.q.length}</p><h3>Find the ${p[1]}</h3><p>${m||'Select it on the board.'}</p>`:`<h3>You found ${hunt.ok} of ${hunt.q.length} on the first try</h3><p>${hunt.ok===hunt.q.length?'Full marks. Try the ports next.':'Explore the board again, then retry.'}</p>`;if(!p){hunt=null;$('find').textContent='Try again'}}
+ else{const p=B.find(b=>b[0]===sel);$('pinfo').innerHTML=`<h3>${p[1]}</h3><p>${p[8]}</p>`}};
+const pick=id=>{if(hunt){const a=hunt.q[hunt.i],n=B.find(b=>b[0]===id)[1];if(id===a){if(!hunt.miss)hunt.ok++;hunt.miss=0;hunt.i++;pinfo('<span class="good">Correct.</span> Now find this one.')}else{hunt.miss=1;pinfo(`<span class="bad">That is the ${n}.</span> Try again.`)}}
+ else{sel=id;board();pinfo();document.querySelector(`[data-p="${id}"]`).focus({preventScroll:true})}};
+$('svg').addEventListener('click',e=>{const g=e.target.closest('.part');if(g)pick(g.dataset.p)});
+$('svg').addEventListener('keydown',e=>{const g=e.target.closest('.part');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g.dataset.p)}});
+$('find').onclick=()=>{if(hunt){hunt=null;$('find').textContent='Start the challenge'}else{hunt={q:shuf(B.map(b=>b[0])).slice(0,8),i:0,ok:0,miss:0};$('find').textContent='Stop the challenge'}board();pinfo()};
+board();pinfo();
+
+/* ports */
+const pins=(n,x,y,g)=>Array.from({length:n},(_,i)=>`<circle cx="${x+i*g}" cy="${y}" r="2.4" fill="#121212"/>`).join('');
+const shell=(x,w,c)=>`<path d="M${x} 12h${w}l-6 40h${-(w-12)}z" fill="${c}" stroke="#121212" stroke-width="2"/>`;
+const PO=[['Serial','Serial port',shell(30,80,'#8ec4c4')+pins(5,46,26,12)+pins(4,52,40,12)],
+['Parallel','Parallel port',shell(5,130,'#dba0ba')+pins(13,16,26,9)+pins(12,21,40,9)],
+['USB','USB port','<rect x="35" y="16" width="70" height="34" fill="#fff" stroke="#121212" stroke-width="2"/><rect x="43" y="22" width="54" height="11" fill="#235d78"/>'],
+['RJ45','RJ45 port','<path d="M44 8h52v40h-12v8h-28v-8h-12z" fill="#555" stroke="#121212" stroke-width="2"/>'+Array.from({length:8},(_,i)=>`<path d="M${52+i*5} 10v10" stroke="#f3d67a" stroke-width="2.5"/>`).join('')],
+['VGA','VGA connector',shell(30,80,'#8da6dc')+pins(5,46,22,12)+pins(5,44,32,12)+pins(5,46,42,12)],
+['Audio','Audio plugs',['#8fb8e8','#9ccf8b','#f0a9bd'].map((c,i)=>`<circle cx="${34+i*36}" cy="32" r="14" fill="${c}" stroke="#121212" stroke-width="2"/><circle cx="${34+i*36}" cy="32" r="5" fill="#121212"/>`).join('')],
+['PS2','PS/2 port','<circle cx="70" cy="32" r="26" fill="#b3a5d6" stroke="#121212" stroke-width="2"/><rect x="65" y="36" width="10" height="13" fill="#121212"/>'+[[55,28],[85,28],[62,18],[78,18],[55,41],[85,41]].map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="2.6" fill="#121212"/>`).join('')]];
+const DV=[['An old printer with a wide 25-pin plug','Parallel','The parallel port connects old printers.'],['A USB flash drive','USB','USB ports connect newer peripherals.'],['A network cable from the lab switch','RJ45','RJ45 is also called the LAN or Ethernet port.'],['A monitor with a 15-pin analogue cable','VGA','The VGA connector is for a monitor.'],['A microphone','Audio','Audio plugs are line-in, line-out and microphone.'],['A keyboard with a small round plug','PS2','The PS/2 port connects a mouse or keyboard.'],['An old external modem with a 9-pin plug','Serial','The serial port connects old peripherals.']];
+let D={q:shuf(DV),i:0,ok:0,done:false,miss:false};
+$('portg').innerHTML=PO.map(p=>`<button data-k="${p[0]}"><svg viewBox="0 0 140 64" aria-hidden="true">${p[2]}</svg>${p[1]}</button>`).join('');
+const dev=()=>{const d=D.q[D.i];document.querySelectorAll('#portg button').forEach(b=>{b.className='';b.disabled=!d});$('devsay').textContent=d?'Which port does it use?':'Press Start again for a new order.';$('dev').textContent=d?d[0]:`Finished: ${D.ok} of ${DV.length} right on the first try`;$('nextdev').disabled=!!d;$('nextdev').textContent=d?'Next device':'Start again';$('devscore').textContent=d?`Device ${D.i+1} of ${DV.length}`:''};
+$('portg').onclick=e=>{const b=e.target.closest('button'),d=D.q[D.i];if(!b||!d||D.done)return;if(b.dataset.k===d[1]){if(!D.miss)D.ok++;D.done=true;b.className='right';$('devsay').innerHTML=`<span class="good">Correct.</span> ${d[2]}`;$('nextdev').disabled=false;if(D.i===DV.length-1)$('nextdev').textContent='See result'}else{D.miss=true;b.className='wrong';$('devsay').innerHTML='<span class="bad">Not that one.</span> Try another port.'}};
+$('nextdev').onclick=()=>{if(D.i>=DV.length)D={q:shuf(DV),i:0,ok:0};else D.i++;D.done=D.miss=false;dev()};dev();
+
+/* boot */
+const BS=['Power reaches the motherboard','The CPU runs the BIOS program','POST checks the hardware','The BIOS looks for a boot device','The operating system loads into RAM'];
+let bt=[];
+const bs=n=>$('bsteps').innerHTML=BS.map((s,i)=>`<li class="${i<n?'on':''}">${s}</li>`).join('');
+const boot=()=>{bt.forEach(clearTimeout);bt=[];const f=$('fault').value,L=[[1,'Power on'],[2,'BIOS started'],[3,'POST: CPU ... <span class="g">OK</span>']];
+ const end=(t,m)=>L.push([0,`<span class="f">${t}</span>`,m]);
+ if(f==='ram')end('[beep] [beep] [beep]','POST found no memory. The computer stops, and because the screen is not working yet it reports the fault with beeps.');
+ else{L.push([3,'POST: memory ... <span class="g">OK</span>']);
+ if(f==='gpu')end('[beeeep] [beep] [beep]','POST found no graphics card. Nothing can appear on the monitor, so the BIOS uses beeps.');
+ else{L.push([3,'POST: graphics ... <span class="g">OK</span>']);
+ if(f==='kb')end('Keyboard error or no keyboard present','POST found no keyboard. Many computers show a message like this one, and some carry on anyway.');
+ else{L.push([3,'POST: keyboard ... <span class="g">OK</span>'],[4,'Searching for a boot device ...']);
+ if(f==='disk')end('No boot device found','The hardware needed to start is fine, but there is no disk to load the operating system from.');
+ else L.push([5,'Loading operating system ...'],[5,'<span class="g">Ready</span>','The operating system is now in RAM. The CPU carries on fetching, decoding and executing its instructions.'])}}}
+ $('mon').innerHTML='';$('bsay').textContent='';bs(0);L.forEach((l,i)=>bt.push(setTimeout(()=>{$('mon').insertAdjacentHTML('beforeend',`<div>${l[1]}</div>`);if(l[0])bs(l[0]);if(l[2])$('bsay').textContent=l[2]},still?0:i*650)))};
+$('power').onclick=boot;$('fault').onchange=()=>{bt.forEach(clearTimeout);bs(0);$('bsay').textContent='';$('mon').innerHTML='<div>Computer is off.</div>'};bs(0);$('mon').innerHTML='<div>Computer is off.</div>';
+
+/* flashcards */
+const C=[['Instruction cycle','The series of steps the CPU uses to execute each instruction: fetch, decode, execute, store.'],['Fetch','The instruction is brought from memory and placed in the Instruction Register. The PC is then incremented.'],['Decode','The instruction is broken into parts and translated into commands in the CPU’s instruction set.'],['Execute','The CPU performs the operation, for example an addition for an ADD instruction.'],['Store','The result of the execution is written back to memory.'],['Program Counter (PC)','Holds the address of the next instruction to be fetched.'],['Instruction Register (IR)','Holds the instruction that has just been fetched.'],['RISC','Reduced Instruction Set Computer. Examples: PowerPC, Apple Mac G3.'],['CISC','Complex Instruction Set Computer. Examples: AMD, Cyrix.'],['Bus','A set of pathways that carries information and signals between components.'],['Bus width','The number of wires in a bus. Each wire carries one bit.'],['System bus','Another name for the internal bus, which connects parts inside the motherboard such as the CPU and memory.'],['Data bus','Transfers data between the CPU and memory. Its width affects the speed of the computer.'],['Address bus','Carries memory addresses. Its width sets the maximum number of memory locations.'],['Control bus','Specifies whether data is to be read or written.'],['Motherboard','A large Printed Circuit Board (PCB) that connects all the essential components.'],['ISA','Industry Standard Architecture. A slot for a modem and input devices.'],['PCI','Peripheral Component Interconnect. A slot for audio, video and graphics.'],['AGP','Accelerated Graphics Port. A fast port for a graphics card.'],['BIOS','Basic program that links the operating system and the motherboard, and starts the computer.'],['POST','Power On Self Test. Checks that hardware is present and working properly.'],['RJ45','The connector for a network cable. Also called the LAN or Ethernet port.']];
+let order=C.map((_,i)=>i),ci=0,flip=false,known=new Set(Array.isArray(saved.known)?saved.known.filter(i=>C[i]):[]);
+const card=()=>{const c=C[order[ci]],k=known.has(order[ci]);$('card').className='card'+(flip?' back':'');$('card').innerHTML=`<strong>${c[flip?1:0]}</strong><span>${flip?c[0]+'. Select to turn back':'Select to see the meaning'}</span>`;$('cstat').textContent=`Card ${ci+1} of ${C.length}${k?' (known)':''}. You know ${known.size} of ${C.length}.`};
+const move=d=>{ci=(ci+d+C.length)%C.length;flip=false;card()};
+const toNext=()=>{for(let k=1;k<=C.length;k++){const j=(ci+k)%C.length;if(!known.has(order[j])){ci=j;break}}flip=false;save({known:[...known]});card()};
+$('card').onclick=()=>{flip=!flip;card()};$('cprev').onclick=()=>move(-1);$('cnext').onclick=()=>move(1);
+$('cknow').onclick=()=>{known.add(order[ci]);toNext()};$('clearn').onclick=()=>{known.delete(order[ci]);toNext()};
+$('cshuf').onclick=()=>{order=shuf(order);ci=0;flip=false;card()};$('creset').onclick=()=>{known.clear();order=C.map((_,i)=>i);ci=0;flip=false;save({known:[]});card()};
+addEventListener('keydown',e=>{if($('v-cards').hidden||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)});card();
+
+/* quiz: first option is the right one; options are shuffled when shown */
+const Q=[['What does the Program Counter hold?',['The address of the next instruction','The instruction being decoded','The result of the last addition','The number of programs running'],'The PC holds an address. The instruction itself is in the IR.'],
+['What is the correct order of the instruction cycle?',['Fetch, decode, execute, store','Decode, fetch, execute, store','Fetch, execute, decode, store','Store, fetch, decode, execute'],'An instruction must be fetched before it can be decoded, and decoded before it can be executed.'],
+['Where is a fetched instruction placed?',['Instruction Register','Program Counter','Hard disk','BIOS chip'],'The fetched instruction goes into the Instruction Register (IR).'],
+['What happens to the Program Counter after each fetch?',['It is incremented','It is cleared to zero','It is copied to the hard disk','It stays the same'],'It is incremented so that it points to the next instruction.'],
+['In which step is an instruction broken into parts?',['Decode','Fetch','Execute','Store'],'Decoding splits the instruction and translates it into commands.'],
+['In which step does the CPU perform the addition of an ADD instruction?',['Execute','Decode','Fetch','Store'],'Execute is where the operation is carried out.'],
+['What does RISC stand for?',['Reduced Instruction Set Computer','Rapid Instruction System Computer','Reduced Internal Storage Computer','Random Instruction Set Computer'],'R is for Reduced. CISC uses Complex.'],
+['Which processor is based on CISC?',['AMD','PowerPC','Apple Mac G3','None of these'],'AMD and Cyrix are CISC. PowerPC and Mac G3 are RISC.'],
+['What does bus width mean?',['The number of wires in the bus','The length of the bus in centimetres','The number of devices attached','The speed of the CPU'],'Each wire carries one bit, so the width is the number of bits carried at once.'],
+['What is the internal bus also called?',['System bus','USB','Serial bus','Expansion slot'],'The internal bus connects parts inside the motherboard and is called the system bus.'],
+['Which bus carries the value read from memory to the CPU?',['Data bus','Address bus','Control bus','None of them'],'The data bus carries the data itself.'],
+['Which bus tells memory whether to read or write?',['Control bus','Data bus','Address bus','External bus'],'Read and write signals travel on the control bus.'],
+['How many locations can a 10-bit address bus reach?',['1,024','10','20','100'],'2^10 = 1,024.'],
+['How many locations can a 16-bit address bus reach?',['65,536','16','256','32,768'],'2^16 = 65,536.'],
+['How many transfers does a 32-bit data bus need to move 64 bytes?',['16','2','64','8'],'32 bits is 4 bytes, and 64 ÷ 4 = 16.'],
+['How much data does an 8-wire data bus carry at once?',['1 byte','1 bit','8 bytes','1 KB'],'8 wires carry 8 bits, which is 1 byte.'],
+['Which port connects an old printer?',['Parallel port','RJ45 port','VGA connector','Audio plug'],'The parallel port was used for old printers.'],
+['Which slot is a fast port for a graphics card?',['AGP','ISA','DIMM','IDE'],'AGP stands for Accelerated Graphics Port.'],
+['What does POST check?',['That hardware is present and working','That the internet is connected','That files have no viruses','That the password is correct'],'POST is the Power On Self Test.'],
+['When does the BIOS run?',['When the computer is switched on','Only when a program crashes','After the user logs in','When a file is saved'],'The BIOS contains the instructions for starting the computer.']];
+let Z=null;
+const esc=s=>s;
+const begin=ix=>{Z={q:shuf(ix).map(i=>({i,o:shuf([0,1,2,3]),a:null})),n:0};quiz()};
+const all=Q.map((_,i)=>i);
+const quiz=()=>{const el=$('q');
+ if(!Z){const r=Array.isArray(saved.best)?saved.best:null;el.innerHTML=`<p>Choose a length. Each answer is explained as you go, and you can retry the ones you miss.</p>${r?`<p class="num">Your best full quiz so far: ${r[0]} of ${r[1]}.</p>`:''}<div class="row" style="margin-top:18px"><button class="main" data-go="20">Full quiz: 20 questions</button><button data-go="10">Quick quiz: 10 questions</button></div>`;return}
+ if(Z.n>=Z.q.length){const ok=Z.q.filter(x=>x.a===0).length,t=Z.q.length,miss=Z.q.filter(x=>x.a!==0);if(t===Q.length&&!(saved.best?.[0]>=ok))save({best:[ok,t]});
+  el.innerHTML=`<div class="big num">${ok} of ${t} correct</div><div class="row"><button class="main" data-go="20">New full quiz</button>${miss.length?`<button data-miss="1">Retry the ${miss.length} you missed</button>`:''}</div>${miss.length?'<h3 style="margin:28px 0 10px">Review these</h3>'+miss.map(x=>`<div class="rev"><b>${Q[x.i][0]}</b><p>Your answer: ${Q[x.i][1][x.a]}</p><p><span class="good">Correct answer: ${Q[x.i][1][0]}.</span> ${Q[x.i][2]}</p></div>`).join(''):'<p>Every answer was right.</p>'}`;return}
+ const x=Z.q[Z.n],q=Q[x.i],d=x.a!==null;
+ el.innerHTML=`<p class="soft num">Question ${Z.n+1} of ${Z.q.length}</p><div class="prog"><i style="width:${(Z.n+(d?1:0))/Z.q.length*100}%"></i></div><h3 id="qh" tabindex="-1">${q[0]}</h3><div class="opts">${x.o.map(o=>`<button data-o="${o}" ${d?'disabled':''} class="${d?(o===0?'right':o===x.a?'wrong':''):''}">${q[1][o]}</button>`).join('')}</div><div aria-live="polite">${d?`<p><span class="${x.a===0?'good':'bad'}">${x.a===0?'Correct.':'Not quite.'}</span> ${q[2]}</p>`:''}</div>${d?`<button class="main" data-next="1" id="qn" style="margin-top:16px">${Z.n===Z.q.length-1?'See result':'Next question'}</button>`:''}`;
+ $(d?'qn':'qh').focus({preventScroll:true})};
+$('q').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.go)begin(shuf(all).slice(0,+d.go));else if(d.miss)begin(Z.q.filter(x=>x.a!==0).map(x=>x.i));else if(d.next){Z.n++;quiz()}else if(d.o!==undefined){Z.q[Z.n].a=+d.o;quiz()}};
+
+/* keep the place if the page is updated while open */
+const start=s=>{if(s&&s.pk&&P[s.pk]){pk=s.pk;data=s.data;$('prog').value=pk;fresh();for(let i=0;i<s.steps;i++)next();draw();if(s.Z){Z=s.Z}}quiz();show()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({pk,data,steps:H.length,Z}));
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body></html>
